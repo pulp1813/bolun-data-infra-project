@@ -10,16 +10,15 @@
 # =============================================================================
 
 # What people see at the top of your app
-title       = "NYC heat complaints, this week"
-description = "Ask about heat and hot water complaints made to NYC 311 in the last 7 days."
+title = "NYC EMS Response Times"
+description = "Explore emergency response times across New York City's five boroughs using a sample of 200 EMS incidents from October 1, 2023."
 
 # Three to five questions your app answers well. They show up as buttons.
 # Tip: start with the findings from docs/findings.md.
 examples = [
-  "Which borough had the most heat complaints this week?",
-  "What share of complaints came from the Bronx?",
-  "Which five ZIP codes were hardest hit?",
-  "How many complaints came in each day, citywide?",
+  "What dates does this sample cover, how many incidents does it contain, and how many NYC boroughs are represented?",
+  "How many sampled incidents had a valid response time, and what percentage of the sample was that?",
+  "Which boroughs had the highest and lowest median response times in the sample, and what was the gap in minutes?"
 ]
 
 # The AI model. Free-tier Gemini models as of November 2026 (Google changes limits often):
@@ -36,4 +35,5 @@ max_rows = 200
 # Example: "Borough names are stored in capitals, like 'BRONX'."
 extra_instructions = """
 Borough names are stored in capital letters, like 'BRONX' and 'STATEN ISLAND'.
+For the median response time across all five boroughs combined, use course.main.ems_nyc_sample. Keep only incidents where valid_incident_rspns_time_indc = 'Y' and calculate MEDIAN(incident_response_seconds_qy) / 60.0 to report minutes. Do not average borough medians.
 """
