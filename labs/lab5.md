@@ -97,8 +97,8 @@ Open `docs/app_evaluation.md` and start on the five questions.
 
 - [x] App live at a public `.streamlit.app` URL
 - [x] `app.toml` has your title, description and 3–5 example questions
-- [ ] Data dictionary covers every table in `project.toml`
-- [ ] `docs/app_evaluation.md`: five questions judged, one improvement with before and after, the governance answer
-- [ ] App URL and repo link submitted on CourseWorks
+- [x] Data dictionary covers every table in `project.toml`
+- [x] `docs/app_evaluation.md`: five questions judged, one improvement with before and after, the governance answer
+- [x] App URL and repo link submitted on CourseWorks
 
 The project proposal is a separate assignment, also due November 29.
