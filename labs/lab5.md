@@ -95,8 +95,8 @@ Open `docs/app_evaluation.md` and start on the five questions.
 
 ## Checklist
 
-- [ ] App live at a public `.streamlit.app` URL
-- [ ] `app.toml` has your title, description and 3–5 example questions
+- [x] App live at a public `.streamlit.app` URL
+- [x] `app.toml` has your title, description and 3–5 example questions
 - [ ] Data dictionary covers every table in `project.toml`
 - [ ] `docs/app_evaluation.md`: five questions judged, one improvement with before and after, the governance answer
 - [ ] App URL and repo link submitted on CourseWorks

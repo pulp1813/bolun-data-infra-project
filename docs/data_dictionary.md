@@ -1,92 +1,70 @@
-# Data dictionary · EXAMPLE (NYC 311 heat complaints, class demo)
-
-<!-- A filled-in version of data_dictionary.md. Example values are illustrative. -->
+# Data dictionary · NYC EMS response times
 
 ## Part 1 · About the project
 
-**Project:** Heat and hot water complaints made to NYC 311 in the last 7 days, by borough and ZIP code.
+**Project:** This app compares emergency medical service (EMS) response times across New York City's five boroughs. The current sample contains 200 incidents recorded on October 1, 2023, between 00:00:17 and 00:58:46.
 
-**Source:** NYC Open Data, 311 Service Requests (dataset erm2-nwe9), https://data.cityofnewyork.us/resource/erm2-nwe9.json
+**Source:** FDNY's [EMS Incident Dispatch Data](https://data.cityofnewyork.us/Public-Safety/EMS-Incident-Dispatch-Data/76xm-jjuj/about_data), published on NYC Open Data (dataset `76xm-jjuj`). [API endpoint](https://data.cityofnewyork.us/resource/76xm-jjuj.json).
 
-**Refreshed:** Daily at about 6 AM New York time by GitHub Actions. Each run replaces every table with the last 7 days of complaints, so older days drop off.
+**Refreshed:** GitHub Actions is scheduled to run daily at 11:17 UTC. Each successful run replaces the three tables. FDNY lists the source update frequency as annual, so a new pipeline run does not necessarily mean new incidents.
 
-**Removed on purpose:** Complaints with borough "UNSPECIFIED", because they can't be placed in a borough. Only complaint type "HEAT/HOT WATER" is kept.
-
----
+**Removed on purpose:** The API excludes incidents before October 1, 2023 and caps the sample at 200 records. Incidents with an invalid response time remain in incident counts but are excluded from response-time medians. The pipeline renames `RICHMOND / STATEN ISLAND` to `STATEN ISLAND` so the borough is counted consistently.
 
 ## Part 2 · The tables
 
-### Table 1: `course.main.heat_complaints`
+### Table 1: `course.main.ems_nyc_sample`
 
-**What it is:** The clean table
-
-**One row is:** one complaint
-
-**Built from:** raw
+**What it is:** The clean incident table. Use it to calculate statistics across individual incidents.  
+**One row is:** One sampled EMS incident.  
+**Built from:** `raw`, the records returned by the NYC Open Data API.
 
 | Column | Type | What it means | Units or allowed values | Example |
 |---|---|---|---|---|
-| unique_key | text | The city's ID for the complaint | unique; never repeated | 63012345 |
-| created_date | timestamp | When the complaint was made | New York time | 2026-11-15 21:42:00 |
-| created_day | date | The day the complaint was made | date only | 2026-11-15 |
-| borough | text | Borough of the building | BRONX, BROOKLYN, MANHATTAN, QUEENS, STATEN ISLAND | BRONX |
-| incident_zip | text | ZIP code of the building | 5 digits; can be empty | 10467 |
+| `incident_id` | VARCHAR | Unique identifier for the incident | Text ID | `78327772` |
+| `incident_datetime` | TIMESTAMP | When the incident was created in the EMS dispatch system | Date and time | `2023-10-01 00:00:17` |
+| `borough` | VARCHAR | Borough where the incident occurred | BRONX, BROOKLYN, MANHATTAN, QUEENS, STATEN ISLAND | `BRONX` |
+| `zipcode` | VARCHAR | ZIP code of the incident location | Five-digit text code; may be missing | `10467` |
+| `dispatch_response_seconds_qy` | BIGINT | Time from incident creation to the first unit assignment | Seconds | 20 |
+| `incident_travel_tm_seconds_qy` | BIGINT | Time from the first unit assignment to the first arrival on scene | Seconds | 438 |
+| `incident_response_seconds_qy` | BIGINT | Total time from incident creation to the first arrival on scene | Seconds | 458 |
+| `valid_incident_rspns_time_indc` | VARCHAR | Whether FDNY considers the total response time valid | `Y` = valid; `N` = invalid | `Y` |
 
-### Table 2: `course.main.heat_by_borough_day`
+### Table 2: `course.main.ems_borough_summary`
 
-**What it is:** A trend
-
-**One row is:** one borough on one day
-
-**Built from:** heat_complaints
-
-| Column | Type | What it means | Units or allowed values | Example |
-|---|---|---|---|---|
-| borough | text | Borough | the five boroughs | BROOKLYN |
-| created_day | date | Day | last 7 days | 2026-11-15 |
-| complaints | integer | Heat complaints in that borough that day | count | 412 |
-
-### Table 3: `course.main.heat_borough_summary`
-
-**What it is:** Key metrics
-
-**One row is:** one borough, over the last 7 days
-
-**Built from:** heat_complaints
+**What it is:** Incident counts and median total response time by borough.  
+**One row is:** One borough across the entire sample.  
+**Built from:** `course.main.ems_nyc_sample`.
 
 | Column | Type | What it means | Units or allowed values | Example |
 |---|---|---|---|---|
-| borough | text | Borough | the five boroughs | BRONX |
-| total_complaints | integer | All heat complaints in the 7 days | count | 3,420 |
-| avg_per_day | number | Average complaints per day | count per day, 1 decimal | 488.6 |
-| pct_of_city | number | This borough's share of all complaints in the city | percent, 0–100; the five add to 100 | 31.4 |
-| zip_codes_affected | integer | ZIP codes with at least one complaint | count | 25 |
+| `borough` | VARCHAR | Borough represented by the row | One of the five NYC boroughs | `BROOKLYN` |
+| `sample_incidents` | BIGINT | All sampled incidents in the borough, regardless of validity flag | Incident count | 42 |
+| `valid_incidents` | BIGINT | Sampled incidents in the borough with a total response time flagged `Y` | Incident count | 37 |
+| `median_response_min` | DOUBLE | Median total response time among those valid incidents | Minutes, rounded to two decimal places | 12.57 |
 
-### Table 4: `course.main.heat_top_zips`
+For a median across all five boroughs combined, use `course.main.ems_nyc_sample`, keep only rows where `valid_incident_rspns_time_indc = 'Y'`, and calculate `MEDIAN(incident_response_seconds_qy) / 60.0`. Averaging the five borough medians does not give the median across individual incidents.
 
-**What it is:** A ranking
+### Table 3: `course.main.ems_borough_day`
 
-**One row is:** one ZIP code (top 20 only)
-
-**Built from:** heat_complaints
+**What it is:** Daily counts of sampled incidents by borough.  
+**One row is:** One borough on one date represented in the sample.  
+**Built from:** `course.main.ems_nyc_sample`, using the date from `incident_datetime`.
 
 | Column | Type | What it means | Units or allowed values | Example |
 |---|---|---|---|---|
-| incident_zip | text | ZIP code | 5 digits | 10467 |
-| borough | text | Borough the ZIP is in | the five boroughs | BRONX |
-| complaints | integer | Heat complaints in that ZIP in the 7 days | count | 298 |
-
----
+| `incident_day` | DATE | Calendar date the incident was created | YYYY-MM-DD | `2023-10-01` |
+| `borough` | VARCHAR | Borough where the incidents occurred | One of the five NYC boroughs | `MANHATTAN` |
+| `sample_incidents` | BIGINT | Sampled incidents in that borough on that date, including those flagged `N` | Incident count | 57 |
 
 ## Part 3 · What this data can't tell you
 
-1. Only the last 7 days. It can't show last winter or compare years.
-2. A complaint is a call, not a confirmed problem. Several tenants in one building can complain about the same outage.
-3. Counts aren't adjusted for population or number of buildings, so bigger boroughs will naturally have more.
+1. All 200 incidents fall within the first hour of October 1, 2023. The sample cannot establish full-day incident totals or long-term response trends.
+2. Only 188 of the 200 incidents have valid response times. The medians describe those 188 incidents, while the incident counts include all 200.
+3. The published tables contain ZIP codes but no neighborhood income data. They cannot tell us whether lower-income neighborhoods experienced longer response times.
 
 ## Part 4 · Example questions it can answer
 
-1. Which borough had the most heat complaints this week? (heat_borough_summary)
-2. What share of complaints came from the Bronx? (heat_borough_summary)
-3. Which five ZIP codes were hardest hit? (heat_top_zips)
-4. Were complaints rising or falling over the week in Brooklyn? (heat_by_borough_day)
+1. How many incidents were sampled in each borough on October 1, 2023? (`ems_borough_day`)
+2. How many sampled incidents had a valid total response time, and what percentage of the sample was that? (`ems_borough_summary`)
+3. Which boroughs had the highest and lowest median total response times, and what was the gap in minutes? (`ems_borough_summary`)
+4. Across all five boroughs combined, what was the median total response time in minutes for incidents with valid response times? (`ems_nyc_sample`)
