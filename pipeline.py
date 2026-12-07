@@ -102,7 +102,7 @@ def extract_socrata(src):
         params["$where"] = " AND ".join(f"({w})" for w in where)
 
     max_rows = int(src.get("max_rows", 20000))
-    page_size, rows, page = min(1000, max_rows), [], 0
+    page_size, rows, page = min(10000, max_rows), [], 0
     while len(rows) < max_rows:
         batch = get_json(src["url"], {**params, "$limit": page_size, "$offset": page * page_size})
         rows.extend(batch)

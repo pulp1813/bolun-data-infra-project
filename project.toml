@@ -10,14 +10,14 @@ columns = [
   "dispatch_response_seconds_qy", "incident_travel_tm_seconds_qy",
   "incident_response_seconds_qy", "valid_incident_rspns_time_indc"
 ]
-filter = "incident_datetime >= '2023-10-01T00:00:00'"
-max_rows = 200
+filter = "incident_datetime >= '2025-10-01T00:00:00' AND incident_datetime < '2026-10-01T00:00:00'"
+max_rows = 1604254
 
 [[checks]]
-name = "200 incidents and all five NYC boroughs"
-why = "A short sample or missing borough would limit a five-borough comparison."
+name = "All incidents in the study period and all five NYC boroughs are present"
+why = "A partial download or missing borough would distort borough comparisons."
 sql = """
-SELECT CASE WHEN count(*) = 200
+SELECT CASE WHEN count(*) = 1604254
              AND count(DISTINCT borough_name) FILTER (
                  WHERE borough_name IN ('BRONX', 'BROOKLYN', 'MANHATTAN', 'QUEENS', 'STATEN ISLAND')
              ) = 5
@@ -52,11 +52,14 @@ OR valid_incident_rspns_time_indc NOT IN ('Y','N')
 """
 
 [[checks]]
-name = "The sample reaches October 2023 or later"
-why = "A sample entirely before the study period would be too old for this project."
+name = "All 12 study months are present and every incident is within the study period"
+why = "Annual comparisons require all 12 months and must exclude incidents outside the study period."
 sql = """
-SELECT CASE WHEN max(try_cast(incident_datetime AS TIMESTAMP)) >= DATE '2023-10-01'
-THEN 0 ELSE 1 END FROM raw
+WITH dates AS (SELECT try_cast(incident_datetime AS TIMESTAMP) AS ts FROM raw)
+SELECT CASE WHEN count(DISTINCT date_trunc('month', ts)) = 12
+             AND count(*) FILTER (WHERE ts IS NULL OR ts < TIMESTAMP '2025-10-01' OR ts >= TIMESTAMP '2026-10-01') = 0
+            THEN 0 ELSE 1 END
+FROM dates
 """
 
 [[tables]]
