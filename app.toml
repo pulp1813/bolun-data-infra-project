@@ -11,14 +11,14 @@
 
 # What people see at the top of your app
 title = "NYC EMS Response Times"
-description = "Explore emergency response times across New York City's five boroughs using a sample of 200 EMS incidents from October 1, 2023."
+description = "Explore NYC EMS response times across all five boroughs from October 1, 2025, through September 30, 2026."
 
 # Three to five questions your app answers well. They show up as buttons.
 # Tip: start with the findings from docs/findings.md.
 examples = [
-  "What dates does this sample cover, how many incidents does it contain, and how many NYC boroughs are represented?",
-  "How many sampled incidents had a valid response time, and what percentage of the sample was that?",
-  "Which boroughs had the highest and lowest median response times in the sample, and what was the gap in minutes?"
+  "What dates does the dataset cover, how many EMS incidents does it contain, and how many NYC boroughs are represented?",
+  "How many EMS incidents had a valid response time, and what percentage of all incidents was that?",
+  "Among incidents with valid response times, which boroughs had the highest and lowest median response times, and what was the gap in minutes?"
 ]
 
 # The AI model. Free-tier Gemini models as of November 2026 (Google changes limits often):

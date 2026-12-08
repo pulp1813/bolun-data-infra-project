@@ -4,7 +4,7 @@ name = "nyc_ems"
 [source]
 type = "socrata"
 # Sort before applying the row cap. The second key breaks timestamp ties.
-url = "https://data.cityofnewyork.us/resource/76xm-jjuj.json"
+url = "https://data.cityofnewyork.us/resource/76xm-jjuj.csv"
 columns = [
   "incident_id", "incident_datetime", "borough", "zipcode",
   "dispatch_response_seconds_qy", "incident_travel_tm_seconds_qy",
@@ -12,6 +12,8 @@ columns = [
 ]
 filter = "incident_datetime >= '2025-10-01T00:00:00' AND incident_datetime < '2026-10-01T00:00:00'"
 max_rows = 1604254
+start_date = "2025-10-01"
+end_date_exclusive = "2026-10-01"
 
 [[checks]]
 name = "All incidents in the study period and all five NYC boroughs are present"

@@ -48,6 +48,12 @@ def get_json(url, params=None, tries=5, pause=3):
                 raise requests.HTTPError(f"status {r.status_code}")
             if r.status_code >= 400:                               # our mistake: say so clearly
                 raise ValueError(f"the API said {r.status_code}: {r.text[:300]}")
+            if url.endswith(".csv"):
+                import csv
+                from io import StringIO
+
+                reader = csv.DictReader(StringIO(r.content.decode("utf-8-sig")))
+                return [{k: None if v == "" else v for k, v in row.items()} for row in reader]
             return r.json()
         except (requests.ConnectionError, requests.Timeout, requests.HTTPError) as e:
             if attempt == tries:
@@ -90,31 +96,47 @@ def flatten(rows):
 # Step 1: EXTRACT, one function per kind of API
 # ----------------------------------------------------------------------------
 def extract_socrata(src):
-    """NYC Open Data and most city portals: pages of up to 1,000 rows, using $limit and $offset."""
-    params = {"$order": ":id"}                       # a stable order, so pages don't overlap
-    if src.get("columns"):
-        params["$select"] = ", ".join(src["columns"])
-    where = [w for w in [src.get("filter", "")] if w]
-    if src.get("date_column") and src.get("days_back"):
-        since = (datetime.now(timezone.utc) - timedelta(days=int(src["days_back"]))).strftime("%Y-%m-%dT00:00:00")
-        where.append(f"{src['date_column']} >= '{since}'")
-    if where:
-        params["$where"] = " AND ".join(f"({w})" for w in where)
+    """Fetch EMS records one calendar day at a time."""
+    day = datetime.fromisoformat(src["start_date"])
+    end = datetime.fromisoformat(src["end_date_exclusive"])
+    columns = src["columns"]
+    max_rows = int(src["max_rows"])
+    frames = []
+    total = 0
 
-    max_rows = int(src.get("max_rows", 20000))
-    page_size, rows, page = min(10000, max_rows), [], 0
-    while len(rows) < max_rows:
-        batch = get_json(src["url"], {**params, "$limit": page_size, "$offset": page * page_size})
-        rows.extend(batch)
-        page += 1
-        log("extract", f"page {page}: {len(batch)} rows")
-        if len(batch) < page_size:                   # a short page means we've reached the end
-            break
-        time.sleep(0.5)                              # be polite between pages
-    df = flatten(rows[:max_rows])
-    for col in src.get("columns", []):               # Socrata leaves out fields that are empty
-        if col not in df.columns:
-            df[col] = None
+    while day < end and total < max_rows:
+        next_day = day + timedelta(days=1)
+        daily_filter = (
+            f"incident_datetime >= '{day:%Y-%m-%dT00:00:00}' "
+            f"AND incident_datetime < '{next_day:%Y-%m-%dT00:00:00}'"
+        )
+        # Request the whole day, even when approaching the annual total.
+        # A short limit is only needed for the five-row preview.
+        limit = 5 if max_rows == 5 else 10000
+        params = {
+            "$select": ",".join(columns),
+            "$where": daily_filter,
+            "$limit": limit,
+        }
+        batch = get_json(src["url"], params)
+
+        if len(batch) == 10000:
+            raise ValueError(f"{day:%Y-%m-%d} reached 10,000 rows; split this day before publishing.")
+        if max_rows != 5 and total + len(batch) > max_rows:
+            raise ValueError("Source rows exceed max_rows; recheck the annual source count.")
+
+        if batch:
+            frames.append(pd.DataFrame.from_records(batch, columns=columns))
+        total += len(batch)
+        log("extract", f"{day:%Y-%m-%d}: {len(batch):,} rows | total: {total:,}")
+        day = next_day
+        if day < end and max_rows != 5:
+            time.sleep(0.5)
+
+    if max_rows != 5 and day < end:
+        raise ValueError("Reached max_rows before checking every day in the study period.")
+
+    df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=columns)
     return auto_types(df, src.get("keep_as_text", []))
 
 
